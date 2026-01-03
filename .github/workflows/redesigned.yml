@@ -1,0 +1,49 @@
+name: two redesigned adventure
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 19/6 * * *"
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+
+    steps:
+    - name: Check if after start date
+      id: check_date
+      run: |
+        CURRENT_DATE=$(date -u +"%Y-%m-%d")
+        START_DATE="2025-12-25"
+        if [[ "$CURRENT_DATE" < "$START_DATE" ]]; then
+          echo "Skipping run: Current date $CURRENT_DATE is before start date $START_DATE"
+          echo "should_run=false" >> $GITHUB_OUTPUT
+        else
+          echo "should_run=true" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Install CLI
+      if: steps.check_date.outputs.should_run == 'true'
+      run: |
+        curl -fsSL https://cli.nexus.xyz/ | sh
+        echo "$HOME/.nexus/bin" >> $GITHUB_PATH
+
+    - name: Start
+      if: steps.check_date.outputs.should_run == 'true'
+      run: |
+        set -e
+        NODE_ID=37320228
+
+        SLEEP_SECONDS=20880
+
+        nexus-cli start --node-id "$NODE_ID" --max-threads 2 --headless &
+        NEXUS_PID=$!
+
+        sleep "$SLEEP_SECONDS"
+
+        kill "$NEXUS_PID" || true
+
+    - name: Skip message
+      if: steps.check_date.outputs.should_run == 'false'
+      run: |
+        echo "Workflow skipped because current date is before 2025-12-21"
